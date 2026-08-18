@@ -25,28 +25,63 @@ endif
 FFMPEG_BASENAME := $(subst .,_,$(subst \,_,$(subst /,_,$(FFMPEG_HASH))))
 
 # bsf=vp9_superframe is needed to mux VP9 inside webm/mkv
+# Optimized for Tensor G5 / ARMv9.2+SVE2, broadened codec set (2026-08-18 port from
+# the Pixel ffmpeg/mpv stack)
 FFMPEGCONF = --prefix="$(PREFIX)" --enable-static --disable-shared \
 	--extra-ldflags="$(LDFLAGS)" \
 	--cc="$(CC)" \
+	--host-cc="$(BUILDCC)" \
 	--pkg-config="$(PKG_CONFIG)" \
+	--pkg-config-flags="--static" \
+	--extra-libs="-lm" \
 	--disable-doc \
-	--disable-encoder=vorbis \
-	--disable-decoder=opus \
+	--enable-gpl --enable-version3 --enable-nonfree \
 	--enable-libgsm \
+	--enable-libopenjpeg \
 	--disable-debug \
 	--disable-avdevice \
 	--disable-devices \
-	--disable-avfilter \
-	--disable-filters \
+	--enable-avfilter \
+	--enable-filters \
 	--disable-protocol=concat \
 	--disable-bsfs \
 	--disable-bzlib \
-	--disable-libvpx \
+	--disable-encoder=libaom_av1 \
+	--enable-libaom \
+	--enable-libdav1d \
+	--enable-libx264 \
+	--enable-libvpx \
+	--enable-libass \
+	--enable-libfreetype \
+	--enable-libfribidi \
+	--enable-libfontconfig \
+	--enable-libopus \
+	--enable-libvorbis \
+	--enable-libtheora \
+	--enable-libmodplug \
+	--enable-libgme \
+	--enable-libbluray \
+	--enable-libdvdnav \
+	--enable-libdvdread \
+	--enable-libxml2 \
 	--enable-bsf=vp9_superframe
+
+DEPS_ffmpeg += aom $(DEPS_aom) dav1d $(DEPS_dav1d) \
+	x264 $(DEPS_x264) vpx $(DEPS_vpx) \
+	ass $(DEPS_ass) freetype2 $(DEPS_freetype2) fribidi $(DEPS_fribidi) fontconfig $(DEPS_fontconfig) \
+	opus $(DEPS_opus) vorbis $(DEPS_vorbis) theora $(DEPS_theora) modplug $(DEPS_modplug) \
+	gme $(DEPS_gme) bluray $(DEPS_bluray) dvdnav $(DEPS_dvdnav) dvdread $(DEPS_dvdread) \
+	libxml2 $(DEPS_libxml2)
+
+# ARM64 stuff (Tensor G5 / Pixel 10 Pro specific tuning)
+ifeq ($(ARCH),aarch64)
+EXTRA_CFLAGS += -march=armv9-a+sve2+dotprod+crypto
+FFMPEGCONF += --extra-cflags="$(EXTRA_CFLAGS)"
+endif
 
 ifdef USE_FFMPEG
 FFMPEGCONF += \
-	--disable-swresample \
+	--enable-swresample \
 	--disable-iconv \
 	--disable-avisynth \
 	--disable-nvenc \
